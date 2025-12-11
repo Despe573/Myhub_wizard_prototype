@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Account Transfer - Wizard Prototype</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+        }
+
+        .wizard-card {
+            background: #2a2a3e;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            animation: slideIn 0.4s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .wizard-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 32px;
+            color: white;
+            text-align: center;
+            position: relative;
+        }
+
+        .wizard-header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .wizard-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .wizard-progress {
+            display: flex;
+            justify-content: space-between;
+            padding: 24px 20px;
+            background: #1f1f2e;
+            border-bottom: 1px solid #4a4a6a;
+            overflow-x: auto;
+        }
+
+        .progress-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            min-width: 80px;
+        }
+
+        .progress-item:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            width: 100%;
+            height: 2px;
+            background: #4a4a6a;
+            z-index: 0;
+        }
+
+        .progress-item.completed:not(:last-child)::after {
+            background: #6d9d7c;
+        }
+
+        .progress-item.active:not(:last-child)::after {
+            background: linear-gradient(90deg, #6d9d7c 50%, #4a4a6a 50%);
+        }
+
+        .progress-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+            transition: all 0.3s ease;
+        }
+
+        .progress-item.completed .progress-circle {
+            background: #6d9d7c;
+            color: white;
+            box-shadow: 0 0 0 4px rgba(109, 157, 124, 0.2);
+        }
+
+        .progress-item.active .progress-circle {
+            background: #7c6fd8;
+            color: white;
+            box-shadow: 0 0 0 4px rgba(124, 111, 216, 0.2);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .progress-item.pending .progress-circle {
+            background: #353550;
+            color: #6a6a8a;
+            border: 2px solid #4a4a6a;
+        }
+
+        @keyframes pulse {
+            0%, 100% { 
+                transform: scale(1);
+                box-shadow: 0 0 0 4px rgba(124, 111, 216, 0.2);
+            }
+            50% { 
+                transform: scale(1.05);
+                box-shadow: 0 0 0 8px rgba(124, 111, 216, 0.1);
+            }
+        }
+
+        .progress-label {
+            font-size: 11px;
+            color: #8888a8;
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        .progress-item.completed .progress-label,
+        .progress-item.active .progress-label {
+            color: #d0d0e0;
+            font-weight: 500;
+        }
+
+        .wizard-content {
+            padding: 40px;
+            min-height: 400px;
+        }
+
+        .step-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .step-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .step-title {
+            color: white;
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .step-description {
+            color: #b8b8d0;
+            font-size: 16px;
+            line-height: 1.6;
+            margin-bottom: 32px;
+        }
+
+        .info-box {
+            background: #353550;
+            border: 1px solid #4a4a6a;
+            border-radius: 12px;
+            padding: 24px;
+            margin: 24px 0;
+        }
+
+        .info-box-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .info-box-icon {
+            font-size: 24px;
+        }
+
+        .info-box-title {
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #4a4a6a;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            color: #8888a8;
+            font-size: 14px;
+        }
+
+        .info-value {
+            color: #d0d0e0;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+
+        .instruction-list {
+            list-style: none;
+            margin: 24px 0;
+        }
+
+        .instruction-item {
+            display: flex;
+            align-items: flex-start;
+            padding: 16px;
+            margin: 12px 0;
+            background: #353550;
+            border-radius: 8px;
+            border-left: 4px solid #7c6fd8;
+            transition: all 0.3s ease;
+        }
+
+        .instruction-item:hover {
+            background: #3d3d5c;
+            transform: translateX(4px);
+        }
+
+        .instruction-number {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #7c6fd8;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            flex-shrink: 0;
+            margin-right: 16px;
+        }
+
+        .instruction-text {
+            color: #d0d0e0;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .instruction-text strong {
+            color: white;
+        }
+
+        .alert-box {
+            border-radius: 12px;
+            padding: 20px;
+            margin: 24px 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .alert-warning {
+            background: #5c4d3d;
+            border: 2px solid #d8a55a;
+        }
+
+        .alert-success {
+            background: #3d5c4c;
+            border: 2px solid #6d9d7c;
+        }
+
+        .alert-info {
+            background: #3d4d6c;
+            border: 2px solid #5a8fd8;
+        }
+
+        .alert-icon {
+            font-size: 32px;
+            flex-shrink: 0;
+        }
+
+        .alert-content {
+            flex: 1;
+        }
+
+        .alert-title {
+            color: white;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .alert-text {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .alert-warning .alert-text {
+            color: #d8c0a0;
+        }
+
+        .alert-success .alert-text {
+            color: #b8d0c0;
+        }
+
+        .alert-info .alert-text {
+            color: #b8d0e0;
+        }
+
+        .screenshot-placeholder {
+            background: #3d4d6c;
+            border: 2px dashed #5a8fd8;
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            margin: 24px 0;
+            transition: all 0.3s ease;
+        }
+
+        .screenshot-placeholder:hover {
+            background: #4a5a7c;
+            border-color: #7c9dd8;
+        }
+
+        .screenshot-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .screenshot-text {
+            color: #7c9dd8;
+            font-size: 14px;
+            font-style: italic;
+        }
+
+        .checklist {
+            list-style: none;
+            margin: 24px 0;
+        }
+
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: #353550;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .checklist-item.checked {
+            background: rgba(109, 157, 124, 0.1);
+            border-left: 4px solid #6d9d7c;
+        }
+
+        .checklist-checkbox {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 2px solid #4a4a6a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .checklist-item.checked .checklist-checkbox {
+            background: #6d9d7c;
+            border-color: #6d9d7c;
+        }
+
+        .checklist-text {
+            color: #d0d0e0;
+            font-size: 14px;
+        }
+
+        /* API Keys Form Styles */
+        .form-group {
+            margin: 24px 0;
+        }
+
+        .form-label {
+            display: block;
+            color: #d0d0e0;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 14px 16px;
+            background: #353550;
+            border: 2px solid #4a4a6a;
+            border-radius: 8px;
+            color: #d0d0e0;
+            font-size: 14px;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #7c6fd8;
+            background: #3d3d5c;
+            box-shadow: 0 0 0 4px rgba(124, 111, 216, 0.1);
+        }
+
+        .form-input::placeholder {
+            color: #6a6a8a;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .form-hint {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            color: #8888a8;
+            font-size: 12px;
+        }
+
+        .form-hint-icon {
+            font-size: 14px;
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6a6a8a;
+            cursor: pointer;
+            font-size: 18px;
+            transition: color 0.3s ease;
+        }
+
+        .input-icon:hover {
+            color: #7c6fd8;
+        }
+
+        .form-input.has-icon {
+            padding-right: 48px;
+        }
+
+        .security-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(109, 157, 124, 0.1);
+            border: 1px solid #6d9d7c;
+            color: #b8d0c0;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            margin: 16px 0;
+        }
+
+        .wizard-actions {
+            display: flex;
+            gap: 12px;
+            padding: 24px 40px;
+            background: #1f1f2e;
+            border-top: 1px solid #4a4a6a;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 16px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: #7c6fd8;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #6d5fc8;
+        }
+
+        .btn-success {
+            background: #6d9d7c;
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #5a8a69;
+        }
+
+        .btn-secondary {
+            background: #353550;
+            color: #b8d0e0;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #4a4a6a;
+        }
+
+        .time-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #3d4d6c;
+            color: #b8d0e0;
+            padding: 10px 20px;
+            border-radius: 24px;
+            font-size: 14px;
+            font-weight: 500;
+            margin: 16px 0;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            margin: 40px auto;
+            border: 4px solid #353550;
+            border-top-color: #7c6fd8;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .progress-bar-container {
+            background: #353550;
+            border-radius: 8px;
+            height: 12px;
+            overflow: hidden;
+            margin: 24px 0;
+        }
+
+        .progress-bar {
+            background: linear-gradient(90deg, #7c6fd8, #6d9d7c);
+            height: 100%;
+            transition: width 0.5s ease-out;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: confetti-fall 3s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .success-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #6d9d7c;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 24px;
+            font-size: 48px;
+            animation: successPop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes successPop {
+            0% {
+                transform: scale(0);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(1.1);
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .link-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #7c9dd8;
+            text-decoration: none;
+            font-size: 14px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .link-button:hover {
+            background: rgba(124, 157, 216, 0.1);
+            color: #9dbde8;
+        }
+
+        @media (max-width: 768px) {
+            .wizard-content {
+                padding: 24px;
+            }
+
+            .wizard-actions {
+                padding: 16px 24px;
+            }
+
+            .progress-label {
+                font-size: 10px;
+            }
+
+            .step-title {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="wizard-card">
+            <!-- Wizard Header -->
+            <div class="wizard-header">
+                <h1>🎯 Передача AWS аккаунта</h1>
+                <p>Станьте полноправным владельцем за несколько простых шагов</p>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="wizard-progress">
+                <div class="progress-item active" data-step="1">
+                    <div class="progress-circle">1</div>
+                    <div class="progress-label">Начало</div>
+                </div>
+                <div class="progress-item pending" data-step="2">
+                    <div class="progress-circle">2</div>
+                    <div class="progress-label">Root-доступ</div>
+                </div>
+                <div class="progress-item pending" data-step="3">
+                    <div class="progress-circle">3</div>
+                    <div class="progress-label">Платеж</div>
+                </div>
+                <div class="progress-item pending" data-step="4">
+                    <div class="progress-circle">4</div>
+                    <div class="progress-label">Биллинг</div>
+                </div>
+                <div class="progress-item pending" data-step="5">
+                    <div class="progress-circle">5</div>
+                    <div class="progress-label">API Ключи</div>
+                </div>
+                <div class="progress-item pending" data-step="6">
+                    <div class="progress-circle">6</div>
+                    <div class="progress-label">Передача</div>
+                </div>
+                <div class="progress-item pending" data-step="7">
+                    <div class="progress-circle">7</div>
+                    <div class="progress-label">Готово</div>
+                </div>
+            </div>
+
+            <!-- Step 1: Welcome -->
+            <div class="wizard-content">
+                <div class="step-content active" data-step="1">
+                    <h2 class="step-title">Добро пожаловать! 👋</h2>
+                    <p class="step-description">
+                        Вы собираетесь забрать свой AWS аккаунт в личное владение. 
+                        Это даст вам полный контроль и независимость.
+                    </p>
+
+                    <div class="info-box">
+                        <div class="info-box-header">
+                            <span class="info-box-icon">📋</span>
+                            <span class="info-box-title">Информация о вашем аккаунте</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Account ID:</span>
+                            <span class="info-value">123456789012</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Email:</span>
+                            <span class="info-value">user@example.com</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Region:</span>
+                            <span class="info-value">us-east-1</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Resources:</span>
+                            <span class="info-value">3 EC2, 1 RDS, 2 S3</span>
+                        </div>
+                    </div>
+
+                    <div class="alert-box alert-success">
+                        <span class="alert-icon">✨</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Что вы получите:</div>
+                            <div class="alert-text">
+                                • Полный контроль над ресурсами<br>
+                                • Прямая оплата AWS (без наценки)<br>
+                                • Независимость от нашего сервиса<br>
+                                • Возможность управлять пользователями
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="time-badge">
+                        <span>⏱️</span>
+                        <span>Примерное время: 15 минут</span>
+                    </div>
+                </div>
+
+                <!-- Step 2: Root Access -->
+                <div class="step-content" data-step="2">
+                    <h2 class="step-title">Шаг 1: Получите root-доступ 🔑</h2>
+                    <p class="step-description">
+                        Сначала вам нужно получить root-доступ к вашему AWS аккаунту через сброс пароля.
+                    </p>
+
+                    <div class="info-box">
+                        <div class="info-box-header">
+                            <span class="info-box-icon">🔐</span>
+                            <span class="info-box-title">Данные для входа</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Account ID:</span>
+                            <span class="info-value">123456789012</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Email:</span>
+                            <span class="info-value">user@example.com</span>
+                        </div>
+                    </div>
+
+                    <div class="instruction-list">
+                        <div class="instruction-item">
+                            <div class="instruction-number">1</div>
+                            <div class="instruction-text">
+                                Откройте <strong>AWS Console</strong> в новой вкладке<br>
+                                <a href="https://console.aws.amazon.com" target="_blank" class="link-button">
+                                    🔗 Открыть AWS Console
+                                </a>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">2</div>
+                            <div class="instruction-text">
+                                Нажмите <strong>"Forgot password?"</strong> под формой входа
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">3</div>
+                            <div class="instruction-text">
+                                Введите ваш email: <strong>user@example.com</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">4</div>
+                            <div class="instruction-text">
+                                Проверьте почту и следуйте инструкциям от AWS
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">5</div>
+                            <div class="instruction-text">
+                                Создайте новый <strong>надежный пароль</strong> для root-пользователя
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="screenshot-placeholder">
+                        <div class="screenshot-icon">📸</div>
+                        <div class="screenshot-text">Скриншот AWS Sign In страницы</div>
+                    </div>
+
+                    <div class="alert-box alert-info">
+                        <span class="alert-icon">💡</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Совет</div>
+                            <div class="alert-text">
+                                Используйте менеджер паролей для создания и хранения надежного пароля
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Payment Method -->
+                <div class="step-content" data-step="3">
+                    <h2 class="step-title">Шаг 2: Добавьте платежный метод 💳</h2>
+                    <p class="step-description">
+                        AWS требует привязать кредитную карту для подтверждения аккаунта.
+                    </p>
+
+                    <div class="instruction-list">
+                        <div class="instruction-item">
+                            <div class="instruction-number">1</div>
+                            <div class="instruction-text">
+                                Войдите в <strong>AWS Console</strong> как root-пользователь
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">2</div>
+                            <div class="instruction-text">
+                                Нажмите на ваше имя в правом верхнем углу → <strong>Account</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">3</div>
+                            <div class="instruction-text">
+                                Прокрутите до раздела <strong>Payment methods</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">4</div>
+                            <div class="instruction-text">
+                                Нажмите <strong>Add payment method</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">5</div>
+                            <div class="instruction-text">
+                                Введите данные вашей <strong>кредитной карты</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">6</div>
+                            <div class="instruction-text">
+                                Нажмите <strong>Update</strong> для сохранения
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert-box alert-warning">
+                        <span class="alert-icon">💳</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Важно знать</div>
+                            <div class="alert-text">
+                                Карта нужна только для подтверждения. Списаний не будет до момента 
+                                выхода аккаунта из нашей организации. После передачи вы будете 
+                                платить напрямую AWS по их тарифам.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="screenshot-placeholder">
+                        <div class="screenshot-icon">📸</div>
+                        <div class="screenshot-text">Скриншот страницы Payment Methods</div>
+                    </div>
+                </div>
+
+                <!-- Step 4: Billing Access -->
+                <div class="step-content" data-step="4">
+                    <h2 class="step-title">Шаг 3: Активируйте доступ к биллингу 📊</h2>
+                    <p class="step-description">
+                        Разрешите IAM пользователям доступ к информации о счетах и оплате.
+                    </p>
+
+                    <div class="instruction-list">
+                        <div class="instruction-item">
+                            <div class="instruction-number">1</div>
+                            <div class="instruction-text">
+                                В AWS Console перейдите в раздел <strong>Account</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">2</div>
+                            <div class="instruction-text">
+                                Найдите раздел <strong>IAM User and Role Access to Billing Information</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">3</div>
+                            <div class="instruction-text">
+                                Нажмите кнопку <strong>Edit</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">4</div>
+                            <div class="instruction-text">
+                                Поставьте галочку <strong>✓ Activate IAM Access</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">5</div>
+                            <div class="instruction-text">
+                                Нажмите <strong>Update</strong> для сохранения изменений
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert-box alert-info">
+                        <span class="alert-icon">ℹ️</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Зачем это нужно?</div>
+                            <div class="alert-text">
+                                Это позволит вам и другим пользователям с правами IAM 
+                                просматривать счета, настраивать бюджеты и управлять платежами 
+                                без необходимости использовать root-аккаунт.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="screenshot-placeholder">
+                        <div class="screenshot-icon">📸</div>
+                        <div class="screenshot-text">Скриншот IAM Billing Access настройки</div>
+                    </div>
+
+                    <h3 style="color: white; margin: 32px 0 16px; font-size: 18px;">Проверьте выполнение всех шагов:</h3>
+                    <div class="checklist">
+                        <div class="checklist-item checked">
+                            <div class="checklist-checkbox">✓</div>
+                            <div class="checklist-text">Получен root-доступ к аккаунту</div>
+                        </div>
+                        <div class="checklist-item checked">
+                            <div class="checklist-checkbox">✓</div>
+                            <div class="checklist-text">Добавлен платежный метод (кредитная карта)</div>
+                        </div>
+                        <div class="checklist-item checked">
+                            <div class="checklist-checkbox">✓</div>
+                            <div class="checklist-text">Активирован IAM доступ к биллингу</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 5: API Keys (NEW) -->
+                <div class="step-content" data-step="5">
+                    <h2 class="step-title">Шаг 4: Предоставьте API ключи 🔐</h2>
+                    <p class="step-description">
+                        Для безопасного подключения вашего сервера к YourProduct, 
+                        введите учетные данные доступа к серверу.
+                    </p>
+
+                    <div class="security-badge">
+                        <span>🔒</span>
+                        <span>Ваши данные защищены end-to-end шифрованием</span>
+                    </div>
+
+                    <div class="alert-box alert-info">
+                        <span class="alert-icon">ℹ️</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Зачем нужны API ключи?</div>
+                            <div class="alert-text">
+                                API ключи необходимы для автоматической проверки статуса аккаунта 
+                                и завершения процесса передачи. Мы используем их только для 
+                                выполнения операции LeaveOrganization и сразу удаляем после завершения.
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="apiKeysForm">
+                        <div class="form-group">
+                            <label class="form-label" for="accessKey">
+                                Access Key ID
+                            </label>
+                            <div class="input-group">
+                                <input 
+                                    type="text" 
+                                    id="accessKey" 
+                                    class="form-input has-icon" 
+                                    placeholder="AKIAIOSFODNN7EXAMPLE"
+                                    required
+                                />
+                                <span class="input-icon" onclick="copyToClipboard('accessKey')" title="Копировать">
+                                    📋
+                                </span>
+                            </div>
+                            <div class="form-hint">
+                                <span class="form-hint-icon">💡</span>
+                                <span>Найдите в AWS Console → Security Credentials → Access Keys</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="secretKey">
+                                Secret Access Key
+                            </label>
+                            <div class="input-group">
+                                <input 
+                                    type="password" 
+                                    id="secretKey" 
+                                    class="form-input has-icon" 
+                                    placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+                                    required
+                                />
+                                <span class="input-icon" onclick="togglePassword('secretKey')" title="Показать/Скрыть">
+                                    👁️
+                                </span>
+                            </div>
+                            <div class="form-hint">
+                                <span class="form-hint-icon">⚠️</span>
+                                <span>Секретный ключ отображается только один раз при создании</span>
+                            </div>
+                        </div>
+                    </form>
+
+                    <div class="instruction-list">
+                        <div class="instruction-item">
+                            <div class="instruction-number">1</div>
+                            <div class="instruction-text">
+                                Войдите в <strong>AWS Console</strong> как root-пользователь
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">2</div>
+                            <div class="instruction-text">
+                                Перейдите в <strong>Security Credentials</strong> (правый верхний угол → имя пользователя)
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">3</div>
+                            <div class="instruction-text">
+                                Прокрутите до раздела <strong>Access keys</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">4</div>
+                            <div class="instruction-text">
+                                Нажмите <strong>Create access key</strong>
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">5</div>
+                            <div class="instruction-text">
+                                Выберите <strong>"Third-party service"</strong> и подтвердите
+                            </div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">6</div>
+                            <div class="instruction-text">
+                                Скопируйте <strong>Access Key ID</strong> и <strong>Secret Access Key</strong> в форму выше
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert-box alert-warning">
+                        <span class="alert-icon">🔒</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Безопасность</div>
+                            <div class="alert-text">
+                                • Ключи передаются по защищенному HTTPS соединению<br>
+                                • Мы используем их только для операции передачи аккаунта<br>
+                                • После завершения ключи автоматически удаляются<br>
+                                • Вы можете отозвать ключи в любой момент в AWS Console
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="screenshot-placeholder">
+                        <div class="screenshot-icon">📸</div>
+                        <div class="screenshot-text">Скриншот страницы Security Credentials</div>
+                    </div>
+                </div>
+
+                <!-- Step 6: Processing -->
+                <div class="step-content" data-step="6">
+                    <h2 class="step-title">Завершение передачи... ⚙️</h2>
+                    <p class="step-description">
+                        Выполняем финальные шаги для передачи аккаунта в ваше владение.
+                    </p>
+
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="finalProgressBar" style="width: 0%"></div>
+                    </div>
+                    <p style="text-align: center; color: white; font-size: 24px; font-weight: bold; margin: 16px 0;">
+                        <span id="finalProgressText">0%</span>
+                    </p>
+
+                    <div class="info-box">
+                        <div class="instruction-item">
+                            <div class="instruction-number">✓</div>
+                            <div class="instruction-text">Проверка прав доступа</div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">✓</div>
+                            <div class="instruction-text">Валидация API ключей</div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">✓</div>
+                            <div class="instruction-text">Подготовка аккаунта</div>
+                        </div>
+                        <div class="instruction-item">
+                            <div class="instruction-number">⏳</div>
+                            <div class="instruction-text">Выход из Organizations...</div>
+                        </div>
+                        <div class="instruction-item" style="opacity: 0.5;">
+                            <div class="instruction-number">○</div>
+                            <div class="instruction-text">Финализация и очистка ключей</div>
+                        </div>
+                    </div>
+
+                    <div class="alert-box alert-warning">
+                        <span class="alert-icon">⏱️</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Пожалуйста, подождите</div>
+                            <div class="alert-text">
+                                Процесс передачи может занять до 2-3 минут.<br>
+                                <strong>Не закрывайте эту страницу.</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-box">
+                        <div style="color: #8888a8; font-size: 12px; text-align: center; margin-bottom: 12px; font-style: italic;">
+                            Технические детали
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">API Call:</span>
+                            <span class="info-value">LeaveOrganization</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Account ID:</span>
+                            <span class="info-value">123456789012</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Status:</span>
+                            <span class="info-value" style="color: #d8a55a;">In Progress</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 7: Success -->
+                <div class="step-content" data-step="7">
+                    <div class="success-icon">🎊</div>
+                    <h2 class="step-title" style="text-align: center;">Поздравляем!</h2>
+                    <p class="step-description" style="text-align: center;">
+                        Ваш AWS аккаунт теперь полностью ваш!<br>
+                        Вы успешно стали независимым владельцем.
+                    </p>
+
+                    <div class="alert-box alert-success">
+                        <span class="alert-icon">✨</span>
+                        <div class="alert-content">
+                            <div class="alert-title">Теперь вы можете:</div>
+                            <div class="alert-text">
+                                • Управлять всеми ресурсами как root-пользователь<br>
+                                • Получать счета напрямую от AWS<br>
+                                • Изменять любые настройки аккаунта<br>
+                                • Добавлять других пользователей и настраивать IAM<br>
+                                • Использовать все сервисы AWS без ограничений
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="info-box-header">
+                            <span class="info-box-icon">📋</span>
+                            <span class="info-box-title">Ваш аккаунт</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Account ID:</span>
+                            <span class="info-value">123456789012</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Email:</span>
+                            <span class="info-value">user@example.com</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Status:</span>
+                            <span class="info-value" style="color: #6d9d7c;">Independent Owner ✓</span>
+                        </div>
+                    </div>
+
+                    <div class="alert-box alert-info">
+                        <span class="alert-icon">🔐</span>
+                        <div class="alert-content">
+                            <div class="alert-title">API ключи удалены</div>
+                            <div class="alert-text">
+                                Временные API ключи были автоматически удалены из нашей системы 
+                                сразу после завершения передачи. Вы можете отозвать их в AWS Console 
+                                для дополнительной безопасности.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 12px; margin-top: 32px;">
+                        <button class="btn btn-success" onclick="window.open('https://console.aws.amazon.com', '_blank')" style="flex: 1;">
+                            🔗 Открыть AWS Console
+                        </button>
+                        <button class="btn btn-secondary" onclick="window.open('https://docs.aws.amazon.com', '_blank')" style="flex: 1;">
+                            📚 Документация
+                        </button>
+                    </div>
+
+                    <div style="background: #3d4d6c; border: 1px solid #5a8fd8; border-radius: 12px; padding: 24px; margin-top: 32px; text-align: center;">
+                        <p style="color: #b8d0e0; font-size: 16px; margin-bottom: 8px;">
+                            <strong>💙 Спасибо за использование YourProduct!</strong>
+                        </p>
+                        <p style="color: #9db0d0; font-size: 14px;">
+                            Мы всегда рады помочь: <a href="mailto:support@yourproduct.com" style="color: #7c9dd8;">support@yourproduct.com</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wizard Actions -->
+            <div class="wizard-actions">
+                <button class="btn btn-secondary" id="prevBtn" onclick="previousStep()" disabled>
+                    ← Назад
+                </button>
+                <button class="btn btn-primary" id="nextBtn" onclick="nextStep()">
+                    Далее →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        const totalSteps = 7;
+
+        function updateUI() {
+            // Update step content
+            document.querySelectorAll('.step-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelector(`.step-content[data-step="${currentStep}"]`).classList.add('active');
+
+            // Update progress items
+            document.querySelectorAll('.progress-item').forEach((item, index) => {
+                const stepNum = index + 1;
+                item.classList.remove('completed', 'active', 'pending');
+                
+                if (stepNum < currentStep) {
+                    item.classList.add('completed');
+                    item.querySelector('.progress-circle').textContent = '✓';
+                } else if (stepNum === currentStep) {
+                    item.classList.add('active');
+                    item.querySelector('.progress-circle').textContent = stepNum;
+                } else {
+                    item.classList.add('pending');
+                    item.querySelector('.progress-circle').textContent = stepNum;
+                }
+            });
+
+            // Update buttons
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+
+            prevBtn.disabled = currentStep === 1;
+
+            if (currentStep === 5) {
+                // API Keys step - validate before allowing next
+                nextBtn.textContent = '🔐 Подключить и продолжить';
+            } else if (currentStep === 6) {
+                nextBtn.style.display = 'none';
+                animateFinalProgress();
+            } else if (currentStep === 7) {
+                prevBtn.style.display = 'none';
+                nextBtn.textContent = '🏠 Вернуться на главную';
+                nextBtn.classList.remove('btn-primary');
+                nextBtn.classList.add('btn-success');
+                nextBtn.onclick = () => alert('Спасибо! Вы будете перенаправлены на главную страницу.');
+            } else {
+                nextBtn.style.display = 'flex';
+                nextBtn.textContent = currentStep === 4 ? 'Далее →' : 'Далее →';
+                nextBtn.classList.add('btn-primary');
+                nextBtn.classList.remove('btn-success');
+                nextBtn.onclick = nextStep;
+            }
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function validateAndNextStep() {
+            const accessKey = document.getElementById('accessKey').value.trim();
+            const secretKey = document.getElementById('secretKey').value.trim();
+
+            if (!accessKey || !secretKey) {
+                alert('⚠️ Пожалуйста, заполните оба поля API ключей');
+                return;
+            }
+
+            // Simulate API validation
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.disabled = true;
+            nextBtn.textContent = '🔄 Проверка ключей...';
+
+            setTimeout(() => {
+                nextBtn.disabled = false;
+                nextBtn.textContent = '🔐 Подключить и продолжить';
+                currentStep++;
+                updateUI();
+            }, 1500);
+        }
+
+        function nextStep() {
+            if (currentStep < totalSteps) {
+                currentStep++;
+                updateUI();
+            }
+        }
+
+        function previousStep() {
+            if (currentStep > 1 && currentStep !== 6) {
+                currentStep--;
+                updateUI();
+            }
+        }
+
+        function togglePassword(inputId) {
+            const input = document.getElementById(inputId);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        function copyToClipboard(inputId) {
+            const input = document.getElementById(inputId);
+            input.select();
+            document.execCommand('copy');
+            
+            // Visual feedback
+            const icon = input.nextElementSibling;
+            const originalText = icon.textContent;
+            icon.textContent = '✓';
+            setTimeout(() => {
+                icon.textContent = originalText;
+            }, 1000);
+        }
+
+        function animateFinalProgress() {
+            let progress = 0;
+            const progressBar = document.getElementById('finalProgressBar');
+            const progressText = document.getElementById('finalProgressText');
+            
+            const interval = setInterval(() => {
+                progress += 2;
+                progressBar.style.width = progress + '%';
+                progressText.textContent = progress + '%';
+                
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        currentStep = 7;
+                        updateUI();
+                        createConfetti();
+                    }, 500);
+                }
+            }, 50);
+        }
+
+        function createConfetti() {
+            const colors = ['#7c6fd8', '#6d9d7c', '#5a8fd8', '#d8a55a', '#d87c7c'];
+            
+            for (let i = 0; i < 100; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animationDelay = Math.random() * 0.5 + 's';
+                    confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                    document.body.appendChild(confetti);
+                    
+                    setTimeout(() => {
+                        confetti.remove();
+                    }, 4000);
+                }, i * 30);
+            }
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' && currentStep < totalSteps && currentStep !== 6) {
+                if (currentStep === 5) {
+                    validateAndNextStep();
+                } else {
+                    nextStep();
+                }
+            } else if (e.key === 'ArrowLeft' && currentStep > 1 && currentStep !== 6) {
+                previousStep();
+            }
+        });
+
+        // Initialize
+        updateUI();
+    </script>
+</body>
+</html>
